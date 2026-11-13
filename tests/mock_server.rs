@@ -5426,9 +5426,7 @@ mod schema_contract {
 
         let requests = server.received_requests().await.expect("request log");
         assert!(
-            !requests
-                .iter()
-                .any(|request| request.method.to_string() == "DELETE"),
+            !requests.iter().any(|request| request.method == "DELETE"),
             "a refused update must not delete the record first: {:?}",
             requests
                 .iter()
@@ -5498,7 +5496,7 @@ mod schema_contract {
         let requests = server.received_requests().await.expect("request log");
         let put = requests
             .iter()
-            .find(|request| request.method.to_string() == "PUT")
+            .find(|request| request.method == "PUT")
             .expect("the update has to reach the controller");
         let body: serde_json::Value = serde_json::from_slice(&put.body).expect("json body");
         assert_eq!(
