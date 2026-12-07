@@ -1,0 +1,7 @@
+# rust-toolchain.toml has no native updater; its annotated channel line is read
+# like the other "upd: github-releases rust-lang/rust" pins.
+include = ["rust-toolchain.toml"]
+
+[cooldown]
+default = "7d"
+strict = true
