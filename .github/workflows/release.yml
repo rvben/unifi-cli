@@ -59,7 +59,7 @@ jobs:
           fi
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: 1.100.0  # upd: github-releases rust-lang/rust
+          toolchain: 1.100.1  # upd: github-releases rust-lang/rust
           components: rustfmt, clippy
       - name: Verify Cargo.lock is up to date
         run: cargo check --locked
@@ -98,7 +98,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: 1.100.0  # upd: github-releases rust-lang/rust
+          toolchain: 1.100.1  # upd: github-releases rust-lang/rust
           components: rustfmt, clippy
           targets: ${{ matrix.target }}
 
@@ -292,7 +292,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
-          toolchain: 1.100.0  # upd: github-releases rust-lang/rust
+          toolchain: 1.100.1  # upd: github-releases rust-lang/rust
           components: rustfmt, clippy
       - name: Install uv
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
