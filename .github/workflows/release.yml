@@ -71,30 +71,25 @@ jobs:
     name: Build ${{ matrix.target }}
     needs: test
     timeout-minutes: 30
-    # Guard: self-hosted runners only execute on trusted events (tag push,
-    # workflow_dispatch). Fork PRs must never dispatch jobs to self-hosted.
+    # Guard: release builds run only on trusted events (tag push,
+    # workflow_dispatch), never for pull requests.
     if: github.event_name != 'pull_request'
     strategy:
       matrix:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-          - os: [self-hosted, Linux, ARM64]
+          - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-          - os: [self-hosted, macOS, ARM64]
+          - os: macos-latest
             target: x86_64-apple-darwin
-          - os: [self-hosted, macOS, ARM64]
+          - os: macos-latest
             target: aarch64-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # Preserve target/ between runs on self-hosted runners for cargo
-          # incremental rebuild. GitHub-hosted runners start clean each job
-          # regardless of this setting, so this only affects self-hosted.
-          clean: false
 
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
         with:
@@ -102,45 +97,23 @@ jobs:
           components: rustfmt, clippy
           targets: ${{ matrix.target }}
 
-      - name: Prepare cargo cache dirs (arm64 linux)
-        if: matrix.target == 'aarch64-unknown-linux-gnu'
-        run: mkdir -p "${RUNNER_TOOL_CACHE}/cargo-cache/registry" "${RUNNER_TOOL_CACHE}/cargo-cache/git"
-
-      - name: Clean stale dist
-        # Keep dist/ fresh each run so previous builds cannot leak artifacts
-        # into the upload. Self-hosted runners do not clean automatically.
-        # On the arm64 linux runner, maturin-action runs as root inside the
-        # manylinux container and leaves root-owned files in dist/; clean
-        # via docker so the unprivileged runner user can proceed.
-        shell: bash
-        run: |
-          if [[ "${{ matrix.target }}" == "aarch64-unknown-linux-gnu" ]]; then
-            docker run --rm -v "${GITHUB_WORKSPACE}:/io" alpine rm -rf /io/dist /io/target/wheels
-          else
-            rm -rf dist target/wheels
-          fi
-
-      - name: Install cross-compilation tools
-        # Only needed on GitHub-hosted linux where the arm64 toolchain must
-        # be cross-installed. The self-hosted arm64 runner is native.
-        if: matrix.target == 'aarch64-unknown-linux-gnu' && runner.arch != 'ARM64'
-        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
-
       - name: Install uv
-        if: matrix.target != 'aarch64-unknown-linux-gnu'
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
-      - name: Install maturin and zig
+      - name: Install maturin, cargo-zigbuild and zig
         # maturin-action provides its own maturin inside the manylinux
-        # container for the arm64 linux build, so skip the host install
-        # on the self-hosted runner.
-        if: matrix.target != 'aarch64-unknown-linux-gnu'
+        # container for the arm64 linux build, so that job installs
+        # cargo-zigbuild instead of maturin on the host.
         shell: bash
+        env:
+          BUILD_TOOLS: ${{ matrix.target == 'aarch64-unknown-linux-gnu' && 'cargo-zigbuild ziglang' || 'maturin ziglang' }}
         run: |
           uv venv "${RUNNER_TEMP}/build-venv"
           VENV_BIN="${RUNNER_TEMP}/build-venv/bin"
           [ -d "$VENV_BIN" ] || VENV_BIN="${RUNNER_TEMP}/build-venv/Scripts"
-          VIRTUAL_ENV="${RUNNER_TEMP}/build-venv" uv pip install maturin ziglang
+          # BUILD_TOOLS is a space-separated package list.
+          # shellcheck disable=SC2086
+          VIRTUAL_ENV="${RUNNER_TEMP}/build-venv" uv pip install $BUILD_TOOLS
           echo "$VENV_BIN" >> "$GITHUB_PATH"
 
       - name: Build wheel (arm64 linux via maturin-action)
@@ -150,10 +123,6 @@ jobs:
           target: aarch64-unknown-linux-gnu
           args: --release --out dist
           manylinux: manylinux_2_28
-          # Mount persistent cargo cache into the manylinux container so
-          # dependency downloads survive between jobs on the self-hosted
-          # runner.
-          docker-options: -v ${{ runner.tool_cache }}/cargo-cache/registry:/root/.cargo/registry -v ${{ runner.tool_cache }}/cargo-cache/git:/root/.cargo/git
 
       - name: Build wheel
         if: matrix.target != 'aarch64-unknown-linux-gnu'
@@ -169,10 +138,10 @@ jobs:
           esac
 
       - name: Build binary (arm64 linux via cargo-zigbuild)
-        # On the Pi runner build natively with cargo-zigbuild targeting
-        # glibc 2.28 for wide distro compatibility. Use a separate target
-        # directory so host cargo does not conflict with root-owned files
-        # left behind by the maturin-action container build in target/.
+        # Build natively with cargo-zigbuild targeting glibc 2.28 for wide
+        # distro compatibility. Use a separate target directory so host
+        # cargo does not conflict with root-owned files left behind by the
+        # maturin-action container build in target/ earlier in this job.
         if: matrix.target == 'aarch64-unknown-linux-gnu'
         env:
           CARGO_TARGET_DIR: target-host
