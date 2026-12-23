@@ -1,4 +1,4 @@
-.PHONY: build release test packaging-test lint fmt check update-deps clean install release-patch release-minor release-major
+.PHONY: build release test packaging-test check-twin lint fmt check update-deps clean install release-patch release-minor release-major
 
 build:
 	cargo build
@@ -15,6 +15,10 @@ lint:
 
 fmt:
 	cargo fmt
+
+# Read-only: compares the stateful test controller with a real one.
+check-twin:
+	cargo test --test stateful_controller -- --ignored --nocapture
 
 packaging-test:
 	python3 -m unittest discover -s tests/packaging -v

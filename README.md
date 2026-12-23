@@ -554,6 +554,7 @@ per kind, so an agent can branch on it without parsing prose.
 ```bash
 make check      # Lint and test
 make test       # Run tests
+make check-twin # Compare the test controller with your real one (read-only)
 make install    # Build and install
 ```
 
