@@ -100,15 +100,26 @@ jobs:
       - name: Build both commands and test the Homebrew formula and completions
         run: make homebrew-test
 
+  msrv:
+    name: Minimum supported Rust version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc
+        with:
+          toolchain: 1.90.0
+      - name: Check the minimum supported Rust version
+        run: make msrv
+
   all-checks-passed:
     name: All checks passed
     runs-on: ubuntu-latest
-    needs: [lint, test, nix, homebrew]
+    needs: [lint, test, nix, homebrew, msrv]
     if: always()
     steps:
       - name: Verify all checks passed
         run: |
-          if [ "${{ needs.lint.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.nix.result }}" != "success" ] || [ "${{ needs.homebrew.result }}" != "success" ]; then
+          if [ "${{ needs.lint.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ] || [ "${{ needs.msrv.result }}" != "success" ] || [ "${{ needs.nix.result }}" != "success" ] || [ "${{ needs.homebrew.result }}" != "success" ]; then
             echo "Some checks failed or were cancelled"
             exit 1
           fi
