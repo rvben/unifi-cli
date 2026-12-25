@@ -51,7 +51,7 @@ jobs:
         with:
           tool: cargo-tarpaulin@0.38.1
       - name: Generate coverage
-        run: cargo tarpaulin --out xml
+        run: make coverage
       - name: Upload to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
@@ -97,10 +97,8 @@ jobs:
           toolchain: 1.100.1  # upd: github-releases rust-lang/rust
       - name: Test formula generation
         run: make packaging-test
-      - name: Build both commands
-        run: cargo build --locked --bins
-      - name: Install and test the Homebrew formula and completions
-        run: python3 scripts/test_homebrew.py --bin-dir target/debug
+      - name: Build both commands and test the Homebrew formula and completions
+        run: make homebrew-test
 
   all-checks-passed:
     name: All checks passed
